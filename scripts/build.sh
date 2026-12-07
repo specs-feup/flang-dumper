@@ -23,7 +23,7 @@ Any arguments after -- are passed to the CMake configure step, e.g.:
 EOF
 }
 
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--no-copy)
       COPY_PLUGIN=0
@@ -49,7 +49,7 @@ cd "${ROOT_DIR}"
 cmake -B "${BUILD_DIR}" "${CMAKE_ARGS[@]}"
 cmake --build "${BUILD_DIR}" --parallel
 
-if [ "${COPY_PLUGIN}" -eq 1 ]; then
+if [[ "${COPY_PLUGIN}" -eq 1 ]]; then
   DEST_DIR="/tmp/metafor_${USER}"
   mkdir -p "${DEST_DIR}"
   cp "${BUILD_DIR}/DumpASTPlugin.so" "${DEST_DIR}/DumpASTPlugin.so"

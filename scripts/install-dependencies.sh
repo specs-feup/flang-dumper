@@ -16,7 +16,7 @@ Options:
 EOF
 }
 
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
     case "$1" in
         -n|--dry-run)
             DRY_RUN=1
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
 done
 
 run() {
-    if [ "${DRY_RUN}" -eq 1 ]; then
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
         printf '+'
         printf ' %q' "$@"
         printf '\n'
@@ -47,7 +47,7 @@ run() {
 check_package() {
     local package="$1"
     local display_name="${2:-$1}"
-    if dpkg -l | grep -q "${package}"; then
+    if [[ dpkg -l | grep -q "${package}" ]]; then
         echo "${display_name} is installed."
     else
         echo "${display_name} is not installed."
@@ -76,7 +76,7 @@ run chmod +x /tmp/llvm.sh
 run /tmp/llvm.sh "${LLVM_VERSION}"
 
 # Check if script was successful
-if [ $? -ne 0 ]; then
+if [[ $? -ne 0 ]]; then
     echo "LLVM base installation failed."
     exit 1
 fi
@@ -90,13 +90,13 @@ PKG="$PKG cmake clang-${LLVM_VERSION}"
 run apt install -y $PKG
 INSTALL_STATUS=$?
 
-if [ "${DRY_RUN}" -eq 1 ]; then
+if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "Dry run completed; no changes were made."
     exit 0
 fi
 
 # Check if the installation was successful
-if [ "${INSTALL_STATUS}" -eq 0 ]; then
+if [[ "${INSTALL_STATUS}" -eq 0 ]]; then
     echo "Dependency installation completed successfully."
 else
     echo "Dependency installation failed."
