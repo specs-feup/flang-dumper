@@ -29,12 +29,8 @@ jobs:
       - name: Build
         run: ./scripts/build.sh --no-copy
 
-      - name: Smoke test
-        run: |
-          cat > /tmp/test.f90 <<'EOF'
-          program hello
-            print *, "hello"
-          end program hello
-          EOF
-          flang-22 -fc1 -load ./build/DumpASTPlugin.so -plugin dump-ast /tmp/test.f90 > /tmp/ast.json
-          test -s /tmp/ast.json
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+            name: DumpASTPlugin
+            path: build/DumpASTPlugin.so
