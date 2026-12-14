@@ -23,16 +23,11 @@ jobs:
           fetch-depth: 0  # needed if you plan to create/move tags in the runner
           persist-credentials: true
 
-
       - name: Install dependencies
         run: ./scripts/install-dependencies.sh
 
       - name: Build
-        run: |
-          mkdir build
-          cd build
-          cmake ..
-          make
+        run: ./scripts/build.sh --no-copy
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
