@@ -1,0 +1,116 @@
+Lets Flang's parser and semantics libraries work when compiled for 32-bit WebAssembly. Applied by
+create_wasm_sdk.sh. Flang only supports 64-bit hosts, where printf() accepts any integer type for
+any integer conversion. Without the change to its messages, an error can show wrong values or crash.
+
+--- a/flang/CMakeLists.txt
++++ b/flang/CMakeLists.txt
+@@ -70,7 +70,12 @@
+ endif()
+ 
+ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+-  message(FATAL_ERROR "flang isn't supported on 32 bit CPUs")
++  # Allow narrowing the 64-bit sizes to size_t
++  add_compile_options(-Wno-c++11-narrowing)
++  # WebAssembly has no floating point exception flags
++  add_compile_definitions(FE_INVALID=0 FE_DIVBYZERO=0 FE_OVERFLOW=0 FE_UNDERFLOW=0 FE_INEXACT=0)
++  # Fold the Bessel functions, as glibc's default settings do
++  add_compile_definitions(_XOPEN_SOURCE=700)
+ endif()
+ 
+ set(MLIR_MAIN_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mlir" CACHE PATH "Path to MLIR source tree")
+--- a/flang/include/flang/Parser/message.h
++++ b/flang/include/flang/Parser/message.h
+@@ -22,6 +22,7 @@
+ #include <cstddef>
+ #include <cstring>
+ #include <forward_list>
++#include <initializer_list>
+ #include <list>
+ #include <optional>
+ #include <string>
+@@ -120,7 +121,8 @@
+   template <typename... A>
+   MessageFormattedText(const MessageFixedText &text, A &&...x)
+       : severity_{text.severity()} {
+-    Format(&text, Convert(std::forward<A>(x))...);
++    FormatSized(&text, {sizeof(Convert(std::forward<A>(x)))...},
++        Convert(std::forward<A>(x))...);
+   }
+   MessageFormattedText(const MessageFormattedText &) = default;
+   MessageFormattedText(MessageFormattedText &&) = default;
+@@ -142,7 +144,10 @@
+   }
+ 
+ private:
+-  void Format(const MessageFixedText *, ...);
++  // Takes the size of each argument, because many messages print 64-bit integers
++  // with %d or %zd, which are 32 bits here.
++  void FormatSized(
++      const MessageFixedText *, std::initializer_list<std::size_t>, ...);
+ 
+   template <typename A> A Convert(const A &x) {
+     static_assert(!std::is_class_v<std::decay_t<A>>);
+--- a/flang/lib/Parser/message.cpp
++++ b/flang/lib/Parser/message.cpp
+@@ -33,16 +33,44 @@
+   return o;
+ }
+ 
+-void MessageFormattedText::Format(const MessageFixedText *text, ...) {
+-  const char *p{text->text().begin()};
+-  std::string asString;
+-  if (*text->text().end() != '\0') {
+-    // not NUL-terminated
+-    asString = text->text().NULTerminatedToString();
+-    p = asString.c_str();
++// Makes the length modifier of each integer conversion match its argument
++static std::string FixLengthModifiers(
++    const std::string &format, std::initializer_list<std::size_t> sizes) {
++  std::string result;
++  std::size_t next{0};
++  for (std::size_t at{0}; at < format.size();) {
++    result += format[at];
++    if (format[at++] != '%') {
++      continue;
++    }
++    std::size_t start{at};
++    at = std::min(
++        format.find_first_not_of("0123456789$-+ #.", at), format.size());
++    std::string flags{format.substr(start, at - start)};
++    result += flags;
++    if (format[at] == '%') { // "%%"
++      result += format[at++];
++      continue;
++    }
++    std::size_t index{flags.find('$') == std::string::npos
++            ? next++
++            : std::stoul(flags) - 1};
++    at = std::min(format.find_first_not_of("hljzt", at), format.size());
++    if (index < sizes.size() && sizes.begin()[index] == 8 &&
++        std::strchr("diouxX", format[at])) {
++      result += "ll";
++    }
+   }
++  return result;
++}
++
++void MessageFormattedText::FormatSized(const MessageFixedText *text,
++    std::initializer_list<std::size_t> sizes, ...) {
++  std::string asString{
++      FixLengthModifiers(text->text().NULTerminatedToString(), sizes)};
++  const char *p{asString.c_str()};
+   va_list ap;
+-  va_start(ap, text);
++  va_start(ap, sizes);
+ #ifdef _MSC_VER
+   // Microsoft has a separate function for "positional arguments", which is
+   // used in some messages.
+@@ -56,7 +84,7 @@
+       static_cast<char *>(std::malloc(static_cast<std::size_t>(need) + 1))};
+   CHECK(buffer);
+   va_end(ap);
+-  va_start(ap, text);
++  va_start(ap, sizes);
+ #ifdef _MSC_VER
+   // Use positional argument variant of printf.
+   int need2{_vsprintf_p(buffer, need + 1, p, ap)};

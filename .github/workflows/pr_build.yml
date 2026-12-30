@@ -4,9 +4,6 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  checks: write
-
 env:
   FLANG_VERSION: 22
 
@@ -14,6 +11,9 @@ jobs:
   build-dumper:
     name: Build Dumper
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      contents: read
     container:
       image: ubuntu:25.10
     steps:
@@ -34,3 +34,10 @@ jobs:
         with:
             name: DumpASTPlugin
             path: build/DumpASTPlugin.so
+
+  wasm:
+    name: WebAssembly
+    needs: build-dumper
+    permissions:
+      contents: write   # needed to publish the LLVM libraries when they change
+    uses: ./.github/workflows/wasm.yml

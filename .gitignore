@@ -1,6 +1,9 @@
 # Custom rules
 .vscode/
 build/
+build-wasm/
+.deps/
+dist/
 .cache/
 .idea/
 .tmp_headers

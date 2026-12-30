@@ -1,5 +1,5 @@
-#ifndef __PLUGIN_H__
-#define __PLUGIN_H__
+#ifndef __DUMP_AST_H__
+#define __DUMP_AST_H__
 
 #include <optional>
 #include <string>
@@ -7,8 +7,13 @@
 
 #include "flang/Common/indirection.h"
 #include "flang/Parser/parse-tree.h"
+#include "flang/Parser/parsing.h"
 
 #include "collector.h"
+
+// Prints the AST of a parsed and checked source file to llvm::outs() as JSON.
+// Used by the Flang plugin and by the WebAssembly tool.
+void dumpAST(Fortran::parser::Parsing &parsing);
 
 template <typename T>
 const char *getNodeName(const T &v);
@@ -188,4 +193,4 @@ void dumpConstraint(const T &v) { dump(v.thing); }
 #define DUMP_ENUM(Namespace, EnumType) \
   DUMP_ENUM_HELPER(Namespace, EnumType, __COUNTER__)
 
-#endif // __PLUGIN_H__
+#endif // __DUMP_AST_H__

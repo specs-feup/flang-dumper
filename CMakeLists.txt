@@ -145,7 +145,7 @@ set(_FLANG_INCLUDE_DIRS
   ${FLANG_INCLUDE_DIR})
 list(REMOVE_DUPLICATES _FLANG_INCLUDE_DIRS)
 
-add_library(DumpASTPlugin MODULE src/comments.cpp src/plugin.cpp)
+add_library(DumpASTPlugin MODULE src/comments.cpp src/dump_ast.cpp src/plugin.cpp)
 
 # Avoid the lib prefix so Flang can load the plugin as DumpASTPlugin.so.
 set_target_properties(DumpASTPlugin PROPERTIES
