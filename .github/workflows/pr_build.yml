@@ -34,3 +34,10 @@ jobs:
         with:
             name: DumpASTPlugin
             path: build/DumpASTPlugin.so
+
+  wasm:
+    name: WebAssembly
+    needs: build-dumper
+    permissions:
+      contents: write   # needed to publish the LLVM libraries when they change
+    uses: ./.github/workflows/wasm.yml

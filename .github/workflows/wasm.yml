@@ -1,0 +1,84 @@
+# Builds the WebAssembly tool and compares it with the plugin. Called by the other workflows after
+# they build the plugin.
+name: wasm
+
+on:
+  workflow_call:
+
+jobs:
+  # Creates and publishes the LLVM libraries that the build-sdks release does not have yet. Pull
+  # requests from forks have a read-only token, so they can only use existing ones.
+  sdk:
+    name: SDK
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Publish SDK if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/setup_sdk.sh --publish
+
+  build:
+    name: Build and test
+    needs: sdk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    container:
+      image: ubuntu:25.10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates curl git python3 xz-utils zstd
+
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Checkout Metafor for its Fortran files
+        uses: actions/checkout@v4
+        with:
+          repository: specs-feup/metafor
+          ref: 049d3ae08c71ec5b5742cfee177be3bdc77b5466
+          path: metafor
+          sparse-checkout: FortranParser/resources-test
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Has Flang's intrinsic modules, and runs the plugin
+      - name: Install dependencies
+        run: ./scripts/install-dependencies.sh
+
+      - name: Build
+        run: scripts/build_wasm.sh
+
+      - name: Download plugin
+        uses: actions/download-artifact@v4
+        with:
+          name: DumpASTPlugin
+          path: build
+
+      - name: Compare with the plugin
+        run: >
+          python3 test/compare_with_plugin.py build/DumpASTPlugin.so build-wasm/flang-dumper.mjs
+          test/inputs metafor
+
+      - name: Package
+        run: python3 scripts/package_wasm.py dist/flang-dumper-wasm-wasm32.tar.zst
+
+      - name: Upload tool
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-tool
+          path: dist/flang-dumper-wasm-wasm32.tar.zst
+          if-no-files-found: error

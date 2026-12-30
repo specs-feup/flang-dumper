@@ -86,3 +86,25 @@ jobs:
                 # Upload assets, overwriting files with the same names.
                 gh release upload nightly build/DumpASTPlugin.so --clobber
 
+
+    wasm:
+        name: WebAssembly
+        needs: build-dumper
+        permissions:
+            contents: write   # needed to publish the LLVM libraries when they change
+        uses: ./.github/workflows/wasm.yml
+
+    release-wasm:
+        name: Release WebAssembly
+        needs: wasm
+        runs-on: ubuntu-latest
+        steps:
+            - name: Download tool
+              uses: actions/download-artifact@v4
+              with:
+                name: wasm-tool
+
+            - name: Upload release asset
+              env:
+                GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: gh release upload nightly flang-dumper-wasm-wasm32.tar.zst --clobber --repo "$GITHUB_REPOSITORY"

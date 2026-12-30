@@ -121,6 +121,45 @@ cmake -B build -DFLANG_INCLUDE_DIR=/path/to/flang/include
 flang-22 -fc1 -load ./build/DumpASTPlugin.so -plugin dump-ast file.f90
 ```
 
+## WebAssembly
+
+`scripts/build_wasm.sh` builds the dumper as a WebAssembly tool that needs no Flang installation
+and runs in Node.js, browsers and workers. It prints the same as the plugin does with
+`flang-22 -fc1 -fopenmp` on x86-64 Linux. Every nightly release has it, in
+`flang-dumper-wasm-wasm32.tar.zst`. Keep `flang-dumper.mjs` and `flang-dumper.wasm` in the same
+directory:
+
+```js
+import createDumper from "./flang-dumper.mjs";
+
+let json = "";
+const { FS, callMain } = await createDumper({ // a new instance for each run
+  print: (line) => (json += line + "\n"),
+  printErr: (line) => console.error(line),
+});
+FS.writeFile("/input.f90", "print *, 'hello'\nend\n");
+const exitCode = callMain(["/input.f90"]); // 0, or 1 if Flang rejects the file
+```
+
+The only argument is the file. The tool sees Emscripten's in-memory file system, so also write the
+files that it includes there. Flang's intrinsic modules, such as `iso_c_binding`, are built in.
+For a file that defines modules, it writes their `.mod` files to the current directory, where it
+also looks for the ones that a file uses. If Flang crashes, `callMain` throws.
+`createDumper` accepts [Emscripten's options](https://emscripten.org/docs/api_reference/module.html).
+
+The build needs the packages of `scripts/install-dependencies.sh`, for the intrinsic modules, and
+downloads the rest. `scripts/setup_sdk.sh` gets the LLVM libraries from the
+[build SDKs](https://github.com/specs-feup/flang-dumper/releases/tag/build-sdks) release. To update
+them, change `wasm-versions.env` and open a pull request from a branch of this repository: CI
+creates and publishes the new ones, which takes over an hour. To create them locally, also install
+`ninja-build` and `xz-utils`. The LLVM version should be the one that the plugin is built with.
+
+To compare the tool with the plugin, with Flang 22 and Node.js 24 installed:
+
+```sh
+test/compare_with_plugin.py build/DumpASTPlugin.so build-wasm/flang-dumper.mjs test/inputs
+```
+
 <!--
 ## WSL support
 
