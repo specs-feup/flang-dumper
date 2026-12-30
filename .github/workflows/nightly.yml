@@ -4,10 +4,6 @@ on:
     push:
         branches: [main]
 
-permissions:
-    checks: write
-    contents: write   # needed to push tags + create/edit releases
-
 env:
     FLANG_VERSION: 22
 
@@ -15,6 +11,9 @@ jobs:
     build-dumper:
         name: Build Dumper
         runs-on: ubuntu-latest
+        permissions:
+            checks: write
+            contents: write   # needed to push tags + create/edit releases
         container:
             image: ubuntu:25.10
         steps:
@@ -98,6 +97,8 @@ jobs:
         name: Release WebAssembly
         needs: wasm
         runs-on: ubuntu-latest
+        permissions:
+            contents: write   # needed to edit the release
         steps:
             - name: Download tool
               uses: actions/download-artifact@v4

@@ -74,7 +74,7 @@ jobs:
           test/inputs metafor
 
       - name: Package
-        run: python3 scripts/package_wasm.py dist/flang-dumper-wasm-wasm32.tar.zst
+        run: python3 scripts/package_wasm.py
 
       - name: Upload tool
         uses: actions/upload-artifact@v4
